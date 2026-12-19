@@ -1,0 +1,8 @@
+# Allow-list: nothing enters the build context unless it is named here.
+*
+!app.py
+!requirements.txt
+
+# Already covered by `*`. Named so nobody re-allows them by accident.
+.env
+.git
