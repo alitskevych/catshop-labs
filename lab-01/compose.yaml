@@ -1,0 +1,33 @@
+# `docker compose up -d app` is enough: app depends on db, so Compose starts db first.
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"            # the shop is the only door from the laptop
+    environment:
+      # Same image as section 2; DATABASE_URL moves the counter into Postgres.
+      DATABASE_URL: postgresql://shop:${POSTGRES_PASSWORD:?set it in .env}@db:5432/shop
+    depends_on:
+      db:
+        condition: service_healthy   # wait until Postgres accepts connections, not just started
+
+  db:
+    image: postgres:17.7-trixie
+    # No `ports:` on purpose: only containers on this project's network reach it.
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_DB: shop
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data           # named volume: survives down/up
+      - ./init-db:/docker-entrypoint-initdb.d:ro  # bind mount: runs once, on an empty volume
+    healthcheck:
+      # -h localhost: during first init Postgres listens only on a socket, so TCP says "not yet".
+      test: ["CMD-SHELL", "pg_isready -h localhost -U shop -d shop"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+      start_period: 5s
+
+volumes:
+  pgdata:
