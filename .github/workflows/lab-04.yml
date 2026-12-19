@@ -36,6 +36,10 @@ on:
         description: "clear my space first (only if you deployed lab 4 before 9 Dec)"
         type: boolean
         default: false
+      destroy:
+        description: "tear the stack down at the end of the run (to see terraform destroy)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -73,6 +77,7 @@ jobs:
       # you start the run yourself and want to say which.
       mode: ${{ inputs.mode || 'auto' }}
       reset: ${{ inputs.reset || false }}
+      destroy: ${{ inputs.destroy || false }}   # by hand only: push and pull_request never destroy
 
   config:
     name: "section · config"

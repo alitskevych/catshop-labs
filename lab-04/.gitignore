@@ -6,3 +6,9 @@
 *.tfstate.*
 .terraform.lock.hcl.bak
 crash.log
+
+# A saved plan and a pulled state hold the same secrets as the state itself.
+tfplan
+*.tfplan
+*.tfvars
+state.json
