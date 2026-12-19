@@ -1,0 +1,19 @@
+# Rendered by Terraform's templatefile(): one server line per web copy.
+upstream web {
+%{ for name in web_names ~}
+    server ${name}:80;
+%{ endfor ~}
+}
+
+server {
+    listen 80;
+
+    location / {
+        proxy_pass http://web;
+        # A stopped copy refuses the connection: try the next one inside the
+        # same request, and give up on a copy after 2 s instead of 60.
+        proxy_next_upstream error timeout;
+        proxy_connect_timeout 2s;
+        proxy_set_header Host $host;
+    }
+}
