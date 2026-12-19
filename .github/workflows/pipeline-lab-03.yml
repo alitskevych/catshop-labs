@@ -1,0 +1,41 @@
+# Lab 3 pipeline: calls the shared test-and-build definition for lab-03.
+# (lab-03.yml is the course grader, so this file has another name.)
+name: pipeline lab-03
+
+on:
+  push:                     # any branch: the digest is needed in the PR, before merge
+    paths:
+      - "lab-03/**"
+      - ".github/workflows/pipeline-lab-03.yml"
+      - ".github/workflows/_build-and-test.yml"
+      - ".github/actions/**"
+  pull_request:             # builds, never publishes
+    paths:
+      - "lab-03/**"
+      - ".github/workflows/pipeline-lab-03.yml"
+      - ".github/workflows/_build-and-test.yml"
+      - ".github/actions/**"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/_build-and-test.yml
+    permissions:
+      contents: read
+      packages: write       # the ceiling for the called workflow's image job
+    with:
+      lab-dir: lab-03
+      image: ghcr.io/${{ github.repository }}/lab-03
+      publish: ${{ github.event_name == 'push' }}
+
+  report:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Show what came back
+        env:
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          echo "digest from the reusable workflow: ${DIGEST:-<none, nothing was pushed>}"

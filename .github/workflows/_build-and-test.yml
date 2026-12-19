@@ -1,0 +1,70 @@
+# One definition of "test, then build the image": every lab's pipeline calls
+# this file instead of keeping its own copy.
+name: build and test
+
+on:
+  workflow_call:
+    inputs:
+      lab-dir:
+        description: The lab folder, e.g. lab-03. Holds the Dockerfile and tests/.
+        type: string
+        required: true
+      image:
+        description: Image name without a tag, lowercase, e.g. ghcr.io/owner/repo.
+        type: string
+        required: true
+      publish:
+        description: Push the image to GHCR. The caller passes false on pull requests.
+        type: boolean
+        default: false
+    outputs:
+      digest:
+        description: The pushed image's digest (sha256:...). Empty when nothing was pushed.
+        value: ${{ jobs.image.outputs.digest }}
+
+# A called workflow can only narrow what the caller granted, never widen it.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup-python-deps
+        with:
+          working-directory: ${{ inputs.lab-dir }}
+      - name: Unit tests
+        working-directory: ${{ inputs.lab-dir }}
+        run: python -m pytest tests -q   # tests/ only: the QA suite needs a live stack
+
+  image:
+    needs: test                 # no green suite, no image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write           # only this job may push; the caller must grant it too
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - name: Log in to GHCR
+        if: inputs.publish
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}   # minted for this run, dies with it
+      - name: Build, and push when asked
+        id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: ${{ inputs.lab-dir }}
+          push: ${{ inputs.publish }}
+          # One tag per commit: the full SHA names exactly one build.
+          tags: ${{ inputs.image }}:${{ github.sha }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+      - name: Print the digest
+        if: inputs.publish
+        run: echo "${{ inputs.image }}@${{ steps.build.outputs.digest }}"
