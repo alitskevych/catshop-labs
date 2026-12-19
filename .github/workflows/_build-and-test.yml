@@ -34,8 +34,13 @@ jobs:
       - name: Cache pip downloads
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: ~/.cache/pip
-          key: pip-Linux
+          path: ~/.cache/pip          # pip's download cache: a folder, not the requirements file
+          # Exact key: OS, Python, lab, and the hash of that lab's requirements.
+          # Change one dependency and the key changes, so a fresh cache is saved.
+          key: pip-${{ runner.os }}-py3.12-${{ inputs.lab-dir }}-${{ hashFiles(format('{0}/requirements*.txt', inputs.lab-dir)) }}
+          # No exact match: take the newest cache of this lab, pip fetches only the difference.
+          restore-keys: |
+            pip-${{ runner.os }}-py3.12-${{ inputs.lab-dir }}-
       - uses: ./.github/actions/setup-python-deps
         with:
           working-directory: ${{ inputs.lab-dir }}
@@ -70,6 +75,10 @@ jobs:
           # One tag per commit: the full SHA names exactly one build.
           tags: ${{ inputs.image }}:${{ github.sha }}
           labels: org.opencontainers.image.revision=${{ github.sha }}
+          # Layer cache in the GitHub cache service. mode=max keeps the build
+          # stage's layers too (the pip install); scope keeps lab-02 and lab-03 apart.
+          cache-from: type=gha,scope=${{ inputs.lab-dir }}
+          cache-to: type=gha,mode=max,scope=${{ inputs.lab-dir }}
       - name: Print the digest
         if: inputs.publish
         run: echo "${{ inputs.image }}@${{ steps.build.outputs.digest }}"
