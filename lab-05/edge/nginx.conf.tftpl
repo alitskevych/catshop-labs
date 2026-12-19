@@ -12,6 +12,21 @@ server {
         return 200 "ok\n";
     }
 %{ for env in environments }
+    # Metrics: served to the platform, refused to the internet. Everything from
+    # the internet came through Caddy, and Caddy always sets X-Forwarded-For;
+    # the platform's scrape comes over loopback, straight here, without it.
+    # Nobody outside can make the header absent, so absence is the signal.
+    # The longer prefix wins over /${env}/ below, with or without a copy number.
+    location /${env}/metrics {
+        if ($http_x_forwarded_for != "") {
+            return 403;
+        }
+        set $upstream_${env} lab05-${env}-proxy;
+        rewrite ^/${env}/(.*)$ /$1 break;
+        proxy_pass http://$upstream_${env}:80;
+        proxy_set_header Host $host;
+    }
+
     location /${env}/ {
         set $upstream_${env} lab05-${env}-proxy;
         # With a variable in proxy_pass the prefix is not stripped for us.
@@ -21,4 +36,9 @@ server {
         proxy_set_header X-Forwarded-Prefix /${env};
     }
 %{ endfor }
+    # Anything else is not ours. 404, not nginx's welcome page with a 200:
+    # a 200 with nothing useful in it is what makes `up` lie.
+    location / {
+        return 404;
+    }
 }

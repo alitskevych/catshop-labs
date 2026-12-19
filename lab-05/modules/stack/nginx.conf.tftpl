@@ -1,4 +1,5 @@
-# Rendered by Terraform's templatefile(): one server line per application copy.
+# Rendered by Terraform's templatefile(): one server line per application copy,
+# and, from the same list, one metrics route per copy.
 upstream app {
 %{ for name in app_names ~}
     server ${name}:8080;
@@ -7,6 +8,22 @@ upstream app {
 
 server {
     listen 80;
+
+    # A scrape target is a process, not a service: each copy counts in its own
+    # memory, so the platform asks each one by number and never through the
+    # load balancer. Raise replicas and a route appears here by itself.
+%{ for i, name in app_names ~}
+    location = /metrics/${i} {
+        proxy_pass http://${name}:8080/metrics;
+        proxy_set_header Host $host;
+    }
+%{ endfor ~}
+
+    # /metrics without a copy number, or with one that does not exist, would
+    # be answered by whichever copy the balancer picked: refuse it instead.
+    location /metrics {
+        return 404;
+    }
 
     location / {
         proxy_pass http://app;
@@ -17,3 +34,4 @@ server {
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     }
 }
+
