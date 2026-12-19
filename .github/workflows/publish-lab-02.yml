@@ -29,6 +29,9 @@ jobs:
   image:
     needs: test             # no green suite, no image
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write       # without this the push is denied; only this job gets it
     outputs:
       digest: ${{ steps.build.outputs.digest }}
     steps:
