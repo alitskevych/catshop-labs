@@ -1,0 +1,24 @@
+# Rendered by Terraform's templatefile(): one route per environment.
+server {
+    listen 80;
+
+    # Docker's DNS. The environments' proxies may not exist yet when this
+    # starts, so their names are looked up per request, not once at start.
+    resolver 127.0.0.11 valid=10s ipv6=off;
+
+    # Caddy sends nothing until this answers 200.
+    location = /health {
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+%{ for env in environments }
+    location /${env}/ {
+        set $upstream_${env} lab05-${env}-proxy;
+        # With a variable in proxy_pass the prefix is not stripped for us.
+        rewrite ^/${env}/(.*)$ /$1 break;
+        proxy_pass http://$upstream_${env}:80;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Prefix /${env};
+    }
+%{ endfor }
+}

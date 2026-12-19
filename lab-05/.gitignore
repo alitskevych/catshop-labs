@@ -1,0 +1,10 @@
+# Terraform's working files and anything that holds the state's secrets.
+.terraform/
+*.tfstate
+*.tfstate.*
+tfplan
+*.tfplan
+state.json
+crash.log
+# Local runs only: a local backend laid over the http one. Never committed.
+backend_override.tf
