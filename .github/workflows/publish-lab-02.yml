@@ -4,10 +4,11 @@ name: publish lab-02
 
 on:
   push:                     # any branch: the digest is needed in the PR, before merge
-    paths: ["lab-02/**", ".github/workflows/publish-lab-02.yml"]
+    paths: ["lab-02/**", "!lab-02/published.txt", ".github/workflows/publish-lab-02.yml"]
   pull_request:             # builds, never publishes (a fork's token is read-only anyway)
-    paths: ["lab-02/**", ".github/workflows/publish-lab-02.yml"]
+    paths: ["lab-02/**", "!lab-02/published.txt", ".github/workflows/publish-lab-02.yml"]
 
+# published.txt only records a digest: changing it builds nothing.
 # Everything not named here is "none".
 permissions:
   contents: read
