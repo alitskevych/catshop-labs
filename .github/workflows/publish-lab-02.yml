@@ -1,0 +1,58 @@
+# Lab 2: test, then build and publish the image to GHCR.
+# A red suite cannot publish: the image job needs the test job.
+name: publish lab-02
+
+on:
+  push:                     # any branch: the digest is needed in the PR, before merge
+    paths: ["lab-02/**", "!lab-02/published.txt", ".github/workflows/publish-lab-02.yml"]
+  pull_request:             # builds, never publishes (a fork's token is read-only anyway)
+    paths: ["lab-02/**", "!lab-02/published.txt", ".github/workflows/publish-lab-02.yml"]
+
+# published.txt only records a digest: changing it builds nothing.
+# Everything not named here is "none".
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: lab-02
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: python -m pytest tests -q
+
+  image:
+    needs: test             # no green suite, no image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write       # without this the push is denied; only this job gets it
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Log in to GHCR
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}   # minted for this run, dies with it
+      - name: Build, and push on a push
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: lab-02
+          push: ${{ github.event_name == 'push' }}
+          # One tag per commit: the full SHA names exactly one build.
+          tags: ghcr.io/${{ github.repository }}:${{ github.sha }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+      - name: Print the digest
+        run: echo "ghcr.io/${{ github.repository }}@${{ steps.build.outputs.digest }}"

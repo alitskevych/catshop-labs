@@ -1,0 +1,1 @@
+ghcr.io/alitskevych/catshop-labs@sha256:4488f3fbd50e8e2ee638dbdb9e4a7d0bc43cf13f611a12ecd1b96c9b50311cab
